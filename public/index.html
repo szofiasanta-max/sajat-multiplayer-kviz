@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Host — Saját Kvíz</title>
+<style>body{font-family:Arial;background:#0b2030;color:#f1f7fb;display:flex;align-items:center;justify-content:center;height:100vh;margin:0}.card{background:#102735;padding:20px;border-radius:12px;width:760px}.row{display:flex;gap:8px}.players{margin-top:12px}</style>
+</head><body>
+<div class="card">
+<h1>Host felület</h1>
+<div class="row"><input id="hostName" placeholder="Host neve"><button id="create">Create room</button></div>
+<div id="roomInfo"></div>
+<div class="players"><strong>Players:</strong><ul id="playersList"></ul></div>
+<div style="margin-top:12px"><button id="startGame">Start game</button></div>
+<div id="qbox" style="margin-top:12px;background:#072231;padding:12px;border-radius:8px;display:none"></div>
+</div>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const socket=io();
+const createBtn=document.getElementById('create'), hostName=document.getElementById('hostName');
+const roomInfo=document.getElementById('roomInfo'), playersList=document.getElementById('playersList');
+const startBtn=document.getElementById('startGame'), qbox=document.getElementById('qbox');
+let pin=null;
+createBtn.onclick=()=>{ socket.emit('createRoom',{hostName:hostName.value}, res=>{ if(res.ok){ pin=res.pin; roomInfo.innerHTML='PIN: <strong>'+pin+'</strong><br>Player URL: '+location.origin+'/player.html?pin='+pin; } }); };
+socket.on('roomUpdate', data=>{ playersList.innerHTML=''; if(data.players) data.players.forEach(p=>{ const li=document.createElement('li'); li.textContent=p.name+ ' - ' + (p.score||0); playersList.appendChild(li); }); });
+startBtn.onclick=()=>{ if(!pin)return alert('Create room first'); socket.emit('startGame',{pin}, res=>{ if(!res.ok) alert('Cannot start'); }); };
+socket.on('question', payload=>{ qbox.style.display='block'; let html='<div><strong>Q#'+(payload.index+1)+'</strong></div><div style="margin-top:6px">'+payload.question.q+'</div>'; if(payload.question.type==='mc'){ payload.question.options.forEach(o=> html+='<div>'+o+'</div>'); } else { html+='<div>Numerikus kérdés</div>'; } qbox.innerHTML=html; });
+socket.on('reveal', data=>{ qbox.innerHTML += '<div style="margin-top:8px;color:#cfe4f5">Helyes: <strong>'+data.answer+'</strong></div>'; let s='<div style="margin-top:6px"><strong>Scores:</strong><ul>'; data.scores.forEach(p=> s+='<li>'+p.name+': '+p.score+'</li>'); s+='</ul></div>'; qbox.innerHTML+=s; });
+socket.on('gameEnded', data=>{ qbox.innerHTML='<div><strong>Vége!</strong></div>'; let s='<ul>'; data.scores.forEach(it=> s+='<li>'+it.name+': '+it.score+'</li>'); s+='</ul>'; qbox.innerHTML+=s; });
+</script></body></html>
